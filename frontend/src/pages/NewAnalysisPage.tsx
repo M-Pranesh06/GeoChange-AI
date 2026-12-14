@@ -109,7 +109,7 @@ export function NewAnalysisPage({
     if (!beforeImage || !afterImage) {
       setRunState('error')
       setStatusMessage(
-        'Please upload both a Before Image and an After Image before running change analysis.',
+        'Select both a before image and an after image before comparing.',
       )
       return
     }
@@ -117,7 +117,7 @@ export function NewAnalysisPage({
     setRunState('loading')
     setAnalysisResult(null)
     setStatusMessage(
-      `Uploading image pair to ${settings.backendUrl} and running OpenCV pixel-difference analysis...`,
+      `Sending image pair to ${settings.backendUrl} for OpenCV pixel differencing...`,
     )
 
     try {
@@ -130,13 +130,15 @@ export function NewAnalysisPage({
       setAnalysisResult(response)
       setRunState('success')
       setStatusMessage(
-        `OpenCV pixel-difference analysis completed: ${response.metrics.changed_percentage.toFixed(2)}% of pixels (${response.metrics.changed_pixels.toLocaleString()} of ${response.metrics.total_pixels.toLocaleString()}) exceeded threshold ${response.metrics.threshold}. Note: This uses classical pixel differencing, not a trained U-Net model.`,
+        `Comparison saved to SQLite: ${response.metrics.changed_percentage.toFixed(2)}% changed pixels (${response.metrics.changed_pixels.toLocaleString()} of ${response.metrics.total_pixels.toLocaleString()}) above threshold ${response.metrics.threshold}.`,
       )
       onBackendReachableChange?.(true)
     } catch (error) {
       if (error instanceof BackendApiError && error.isNetworkError) {
         setRunState('backend-unavailable')
-        setStatusMessage(error.message)
+        setStatusMessage(
+          'Could not connect to the backend. Check that the API server is running.',
+        )
         onBackendReachableChange?.(false)
       } else if (error instanceof Error) {
         setRunState('error')
@@ -164,10 +166,10 @@ export function NewAnalysisPage({
     <>
       <header className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">New Change Detection Analysis</h1>
+          <h1 className="page-title">New analysis</h1>
           <p className="page-subtitle">
-            Upload an earlier Before Image and a later After Image of the same
-            area to compare them and run OpenCV pixel-difference analysis.
+            Upload a before-and-after satellite image pair of the same area to
+            compute pixel-level differences and save results to history.
           </p>
         </div>
 
@@ -175,12 +177,12 @@ export function NewAnalysisPage({
           <div className="page-actions">
             <button
               type="button"
-              className="btn btn-ghost"
+              className="btn btn-secondary btn-sm"
               onClick={handleResetPair}
               disabled={runState === 'loading'}
             >
-              <TrashIcon width={15} height={15} />
-              Clear Pair
+              <TrashIcon width={14} height={14} />
+              Clear pair
             </button>
           </div>
         ) : null}
@@ -188,12 +190,12 @@ export function NewAnalysisPage({
 
       <section
         className="upload-pair-grid"
-        aria-label="Before and After image upload areas"
+        aria-label="Before and after image upload areas"
       >
         <ImageUploadCard
           slot="before"
-          title="Before Image"
-          subtitle="Baseline satellite image from the earlier date"
+          title="Before image"
+          subtitle="Earlier baseline capture of the target area"
           image={beforeImage}
           error={beforeError}
           maxFileSizeMb={settings.maxFileSizeMb}
@@ -206,8 +208,8 @@ export function NewAnalysisPage({
 
         <ImageUploadCard
           slot="after"
-          title="After Image"
-          subtitle="Follow-up satellite image from the later date"
+          title="After image"
+          subtitle="Later follow-up capture of the same area"
           image={afterImage}
           error={afterError}
           maxFileSizeMb={settings.maxFileSizeMb}
@@ -227,32 +229,23 @@ export function NewAnalysisPage({
       afterImage ? (
         <StateBanner
           tone="warning"
-          title="Image Dimensions Differ"
-          message={`Before Image is ${formatDimensions(beforeImage.width, beforeImage.height)} and After Image is ${formatDimensions(afterImage.width, afterImage.height)}. The backend will resize the After Image to match Before dimensions, which does not geographically align images.`}
-        />
-      ) : null}
-
-      {bothUploaded && dimensionsMatch && runState === 'idle' && beforeImage ? (
-        <StateBanner
-          tone="success"
-          title="Image Pair Validated Locally"
-          message={`Both PNG/JPEG captures loaded (${formatDimensions(beforeImage.width, beforeImage.height)}). Adjust threshold if needed and click Analyse Changes.`}
+          title="Image dimensions do not match"
+          message={`Before image is ${formatDimensions(beforeImage.width, beforeImage.height)} and after image is ${formatDimensions(afterImage.width, afterImage.height)}. The backend will resize the after image to match the before image, which adjusts pixel dimensions only and does not geographically align images.`}
         />
       ) : null}
 
       <div className="action-toolbar">
         <div className="action-toolbar-info">
-          <p className="panel-title">Run OpenCV Change Detection</p>
+          <p className="panel-title">Pixel-difference comparison</p>
           <p className="panel-description">
-            {bothUploaded
-              ? 'Computes absdiff heatmap, thresholded binary mask, red overlay, and changed pixel percentage.'
-              : 'Upload both Before and After images (PNG, JPG, or JPEG) to enable analysis.'}
+            Threshold (0–255) controls sensitivity: lower values flag subtle
+            brightness changes; higher values isolate stronger shifts.
           </p>
         </div>
 
         <div className="page-actions">
           <label htmlFor={thresholdId} className="threshold-control">
-            <span>Threshold (0–255)</span>
+            <span>Threshold</span>
             <input
               id={thresholdId}
               type="number"
@@ -276,13 +269,13 @@ export function NewAnalysisPage({
           >
             {runState === 'loading' ? (
               <>
-                <SpinnerIcon width={16} height={16} />
-                Analysing...
+                <SpinnerIcon width={15} height={15} />
+                Comparing...
               </>
             ) : (
               <>
-                <LayersIcon width={16} height={16} />
-                Analyse Changes
+                <LayersIcon width={15} height={15} />
+                Compare images
               </>
             )}
           </button>
@@ -292,7 +285,7 @@ export function NewAnalysisPage({
       {runState === 'loading' ? (
         <StateBanner
           tone="loading"
-          title="Processing Image Pair"
+          title="Processing image pair"
           message={statusMessage}
         />
       ) : null}
@@ -300,7 +293,7 @@ export function NewAnalysisPage({
       {runState === 'success' && analysisResult ? (
         <StateBanner
           tone="success"
-          title="Change Detection Complete"
+          title="Comparison complete"
           message={statusMessage}
         />
       ) : null}
@@ -310,7 +303,7 @@ export function NewAnalysisPage({
             <StateBanner
               key={`${index}-${warningText}`}
               tone="warning"
-              title="Preprocessing Notice"
+              title="Resizing & alignment notice"
               message={warningText}
             />
           ))
@@ -318,8 +311,8 @@ export function NewAnalysisPage({
 
       {runState === 'backend-unavailable' ? (
         <StateBanner
-          tone="warning"
-          title="Backend Server Unreachable"
+          tone="error"
+          title="Backend unavailable"
           message={statusMessage}
           action={
             <button
@@ -329,7 +322,7 @@ export function NewAnalysisPage({
                 void handleAnalyseChanges()
               }}
             >
-              Retry Analysis
+              Retry
             </button>
           }
         />
@@ -338,87 +331,100 @@ export function NewAnalysisPage({
       {runState === 'error' ? (
         <StateBanner
           tone="error"
-          title="Analysis Failed"
+          title="Comparison failed"
           message={statusMessage}
         />
       ) : null}
 
       {analysisResult ? (
-        <section aria-label="Measured change detection metrics">
-          <div className="summary-grid">
-            <article className="metric-card">
-              <div className="metric-card-top">
-                <span className="metric-label">Changed Area</span>
-                <span className="badge badge-success">Measured Result</span>
+        <>
+          <section aria-label="Pixel difference metrics">
+            <div className="telemetry-strip">
+              <div className="telemetry-cell">
+                <div className="metric-card-top">
+                  <span className="metric-label">Changed pixels</span>
+                  <span className="badge badge-danger">Pixel diff</span>
+                </div>
+                <p className="metric-value metric-value--change">
+                  {analysisResult.metrics.changed_percentage.toFixed(2)}%
+                </p>
+                <p className="metric-detail">
+                  {analysisResult.metrics.changed_pixels.toLocaleString()} of{' '}
+                  {analysisResult.metrics.total_pixels.toLocaleString()} px (not
+                  verified geographical change)
+                </p>
               </div>
-              <p className="metric-value">
-                {analysisResult.metrics.changed_percentage.toFixed(2)}%
-              </p>
-              <p className="metric-detail">
-                {analysisResult.metrics.changed_pixels.toLocaleString()} of{' '}
-                {analysisResult.metrics.total_pixels.toLocaleString()} pixels
-                classified as changed
-              </p>
-            </article>
 
-            <article className="metric-card">
-              <div className="metric-card-top">
-                <span className="metric-label">Mask Threshold</span>
-                <span className="badge badge-info">OpenCV</span>
+              <div className="telemetry-cell">
+                <div className="metric-card-top">
+                  <span className="metric-label">Threshold</span>
+                  <span className="badge badge-neutral">Cutoff</span>
+                </div>
+                <p className="metric-value">
+                  {analysisResult.metrics.threshold} / 255
+                </p>
+                <p className="metric-detail">
+                  Grayscale difference cutoff
+                </p>
               </div>
-              <p className="metric-value">
-                {analysisResult.metrics.threshold} / 255
-              </p>
-              <p className="metric-detail">
-                Grayscale pixel difference cutoff applied to cv2.absdiff
-              </p>
-            </article>
 
-            <article className="metric-card">
-              <div className="metric-card-top">
-                <span className="metric-label">Mean / Max Diff</span>
-                <span className="badge badge-info">Intensity</span>
+              <div className="telemetry-cell">
+                <div className="metric-card-top">
+                  <span className="metric-label">Mean / max diff</span>
+                  <span className="badge badge-neutral">Intensity</span>
+                </div>
+                <p className="metric-value">
+                  {analysisResult.metrics.mean_difference.toFixed(2)} /{' '}
+                  {analysisResult.metrics.max_difference}
+                </p>
+                <p className="metric-detail">
+                  Average and peak grayscale diff
+                </p>
               </div>
-              <p className="metric-value">
-                {analysisResult.metrics.mean_difference.toFixed(2)} /{' '}
-                {analysisResult.metrics.max_difference}
-              </p>
-              <p className="metric-detail">
-                Average and peak grayscale pixel difference across the pair
-              </p>
-            </article>
 
-            <article className="metric-card">
-              <div className="metric-card-top">
-                <span className="metric-label">Processed Frame</span>
-                <span className="badge badge-neutral">
-                  {analysisResult.resized ? 'Resized' : 'Matched'}
-                </span>
+              <div className="telemetry-cell">
+                <div className="metric-card-top">
+                  <span className="metric-label">Processed frame</span>
+                  <span className="badge badge-neutral">
+                    {analysisResult.resized ? 'Resized' : 'Matched'}
+                  </span>
+                </div>
+                <p className="metric-value metric-value--compact">
+                  {analysisResult.processed_dimensions.width} ×{' '}
+                  {analysisResult.processed_dimensions.height} px
+                </p>
+                <p className="metric-detail">
+                  Method: {analysisResult.method}
+                </p>
               </div>
-              <p className="metric-value">
-                {analysisResult.processed_dimensions.width} ×{' '}
-                {analysisResult.processed_dimensions.height}
-              </p>
-              <p className="metric-detail">
-                Method: {analysisResult.method} (classical pixel baseline)
-              </p>
-            </article>
-          </div>
-        </section>
+            </div>
+          </section>
+
+          <aside className="method-note" aria-label="Interpretation note">
+            <strong>Interpretation note:</strong> This result reflects
+            pixel-intensity differences between the two files. Lighting
+            variation, cloud shadows, seasonal shifts, or misalignment can
+            register as changed pixels.
+          </aside>
+        </>
       ) : null}
 
       {!hasAnyImage ? (
         <section className="empty-state" aria-label="Empty workspace state">
-          <LayersIcon width={28} height={28} color="var(--accent)" />
-          <h2 className="empty-state-title">No Satellite Images Uploaded Yet</h2>
+          <LayersIcon width={24} height={24} color="var(--text-muted)" />
+          <h2 className="empty-state-title">Select two images to begin</h2>
           <p className="empty-state-text">
-            Upload a Before Image and an After Image above to inspect them with
-            the interactive comparison slider and run OpenCV change detection.
+            Upload a before image and an after image (PNG, JPG, or JPEG) to
+            preview them side by side and run OpenCV pixel-difference analysis.
           </p>
         </section>
       ) : null}
 
-      {bothUploaded && activeBeforeUrl && activeAfterUrl && beforeImage && afterImage ? (
+      {bothUploaded &&
+      activeBeforeUrl &&
+      activeAfterUrl &&
+      beforeImage &&
+      afterImage ? (
         <ImageComparison
           key={`${settings.defaultComparisonMode}-${analysisResult ? 'processed' : 'local'}`}
           beforeUrl={activeBeforeUrl}
@@ -443,8 +449,8 @@ export function NewAnalysisPage({
           visuals={{
             beforeUrl: activeBeforeUrl,
             afterUrl: activeAfterUrl,
-            beforeLabel: beforeImage?.name ?? 'Before Image',
-            afterLabel: afterImage?.name ?? 'After Image',
+            beforeLabel: beforeImage?.name ?? 'Before image',
+            afterLabel: afterImage?.name ?? 'After image',
             beforeDimensions:
               processedDimsLabel ??
               (beforeImage
@@ -458,13 +464,13 @@ export function NewAnalysisPage({
             differenceMapUrl: analysisResult?.images.difference_map ?? null,
             binaryMaskUrl: analysisResult?.images.binary_mask ?? null,
             redOverlayUrl: analysisResult?.images.red_overlay ?? null,
-            analysisMethodLabel: analysisResult ? 'OpenCV Result' : undefined,
+            analysisMethodLabel: analysisResult ? 'OpenCV' : undefined,
             isDemoSample: false,
           }}
           backendPendingMessage={
             runState === 'backend-unavailable'
-              ? 'Backend could not be reached. Start the FastAPI server and click Analyse Changes.'
-              : 'Click Analyse Changes to compute this layer via the FastAPI OpenCV backend.'
+              ? 'Backend unavailable. Start the FastAPI server and click Compare images.'
+              : 'Click Compare images to generate this output layer.'
           }
         />
       ) : null}

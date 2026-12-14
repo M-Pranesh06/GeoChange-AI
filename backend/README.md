@@ -19,7 +19,11 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ## API Endpoints
 
 - `GET /api/health` — Returns backend status and active analysis engine metadata.
-- `POST /api/analyze` — Accepts `multipart/form-data` with `before_image`, `after_image` (`PNG`, `JPG`, `JPEG`), and optional `threshold` (`0`–`255`, default `30`). Returns processed PNG data URIs (`before_image`, `after_image`, `difference_map`, `binary_mask`, `red_overlay`), dimensions, warnings, and pixel metrics.
+- `POST /api/analyze` — Accepts `multipart/form-data` with `before_image`, `after_image` (`PNG`, `JPG`, `JPEG`), and optional `threshold` (`0`–`255`, default `30`). Persists metrics to `backend/data/geochange.db` and PNG artifacts to `backend/outputs/<analysis_id>/` (retaining the newest 20 runs on disk).
+- `GET /api/history` — Lists saved analyses newest first.
+- `GET /api/history/{analysis_id}` — Retrieves a single saved analysis record and retained image URLs.
+- `GET /api/history/{analysis_id}/images/{layer}` — Serves retained PNG output layers.
+- `DELETE /api/history/{analysis_id}` — Deletes a saved record and its artifact directory.
 - Interactive OpenAPI docs: `http://127.0.0.1:8000/docs`
 
 ## Running Tests

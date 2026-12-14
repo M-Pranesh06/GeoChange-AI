@@ -61,18 +61,16 @@ export function ImageComparison({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <h2 id="comparison-viewer-heading" className="panel-title">
-              Before / After Visual Comparison
+              Before / After comparison
             </h2>
-            {isDemoSample ? (
-              <span className="badge badge-demo">Sample Demo Preview</span>
-            ) : (
-              <span className="badge badge-info">Local Image Preview</span>
-            )}
+            <span className="badge badge-neutral">
+              {isDemoSample ? 'Sample preview' : 'Interactive view'}
+            </span>
           </div>
           <p className="panel-description">
             {mode === 'slider'
-              ? 'Drag across the image or use the slider below to wipe between earlier and later captures.'
-              : 'Inspect both satellite captures next to each other at full view.'}
+              ? 'Drag across the frame or use the slider to compare the before and after images.'
+              : 'Inspect both images side by side.'}
           </p>
         </div>
 

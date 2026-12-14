@@ -5,7 +5,7 @@ import type {
 } from '../types/analysis'
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  backendUrl: 'http://localhost:8000',
+  backendUrl: 'http://127.0.0.1:8000',
   defaultComparisonMode: 'slider',
   showDimensionWarnings: true,
   maxFileSizeMb: 25,

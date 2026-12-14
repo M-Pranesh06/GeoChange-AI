@@ -48,6 +48,11 @@ class ChangeDetectionResult:
     threshold: int
     mean_difference: float
     max_difference: int
+    before_png_bytes: bytes
+    after_png_bytes: bytes
+    difference_map_png_bytes: bytes
+    binary_mask_png_bytes: bytes
+    red_overlay_png_bytes: bytes
     before_data_uri: str
     after_data_uri: str
     difference_map_data_uri: str
@@ -142,11 +147,15 @@ def validate_and_decode_image(
     )
 
 
-def _encode_png_data_uri(image: np.ndarray) -> str:
+def _encode_png_bytes(image: np.ndarray) -> bytes:
     success, encoded = cv2.imencode(".png", image)
     if not success:
         raise RuntimeError("Failed to encode processed image to PNG.")
-    b64 = base64.b64encode(encoded.tobytes()).decode("ascii")
+    return encoded.tobytes()
+
+
+def _bytes_to_png_data_uri(png_bytes: bytes) -> str:
+    b64 = base64.b64encode(png_bytes).decode("ascii")
     return f"data:image/png;base64,{b64}"
 
 
@@ -209,6 +218,12 @@ def analyze_image_pair(
     mean_difference = round(float(np.mean(diff_gray)), 2)
     max_difference = int(np.max(diff_gray))
 
+    before_png = _encode_png_bytes(before_bgr)
+    after_png = _encode_png_bytes(after_bgr)
+    diff_png = _encode_png_bytes(diff_heatmap)
+    mask_png = _encode_png_bytes(binary_mask)
+    overlay_png = _encode_png_bytes(red_overlay)
+
     return ChangeDetectionResult(
         before_width=before.width,
         before_height=before.height,
@@ -224,9 +239,14 @@ def analyze_image_pair(
         threshold=threshold,
         mean_difference=mean_difference,
         max_difference=max_difference,
-        before_data_uri=_encode_png_data_uri(before_bgr),
-        after_data_uri=_encode_png_data_uri(after_bgr),
-        difference_map_data_uri=_encode_png_data_uri(diff_heatmap),
-        binary_mask_data_uri=_encode_png_data_uri(binary_mask),
-        red_overlay_data_uri=_encode_png_data_uri(red_overlay),
+        before_png_bytes=before_png,
+        after_png_bytes=after_png,
+        difference_map_png_bytes=diff_png,
+        binary_mask_png_bytes=mask_png,
+        red_overlay_png_bytes=overlay_png,
+        before_data_uri=_bytes_to_png_data_uri(before_png),
+        after_data_uri=_bytes_to_png_data_uri(after_png),
+        difference_map_data_uri=_bytes_to_png_data_uri(diff_png),
+        binary_mask_data_uri=_bytes_to_png_data_uri(mask_png),
+        red_overlay_data_uri=_bytes_to_png_data_uri(overlay_png),
     )

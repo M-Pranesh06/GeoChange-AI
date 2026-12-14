@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { SpinnerIcon } from '../components/Icons'
 import { StateBanner } from '../components/StateBanner'
 import { DEFAULT_APP_SETTINGS } from '../data/demoData'
-import { fetchBackendHealth } from '../services/api'
+import { fetchBackendHealth, normalizeBackendUrl } from '../services/api'
 import type { AppSettings, ComparisonMode } from '../types/analysis'
 
 interface SettingsPageProps {
@@ -21,29 +21,43 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const [draft, setDraft] = useState<AppSettings>(settings)
   const [savedBanner, setSavedBanner] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const [connectionState, setConnectionState] =
     useState<ConnectionTestState>('idle')
   const [connectionNote, setConnectionNote] = useState('')
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    onSaveSettings(draft)
-    setSavedBanner(true)
+    setFormError(null)
+    try {
+      const normalizedUrl = normalizeBackendUrl(draft.backendUrl)
+      const cleanedDraft: AppSettings = { ...draft, backendUrl: normalizedUrl }
+      setDraft(cleanedDraft)
+      onSaveSettings(cleanedDraft)
+      setSavedBanner(true)
+    } catch (error) {
+      setSavedBanner(false)
+      setFormError(
+        error instanceof Error ? error.message : 'Invalid backend API URL.',
+      )
+    }
   }
 
   const handleReset = () => {
     setDraft(DEFAULT_APP_SETTINGS)
     onSaveSettings(DEFAULT_APP_SETTINGS)
+    setFormError(null)
     setSavedBanner(true)
   }
 
   const handleTestConnection = async () => {
     setConnectionState('testing')
-    const cleanUrl = draft.backendUrl.trim().replace(/\/+$/, '')
-    setConnectionNote(`Checking ${cleanUrl}/api/health...`)
+    setFormError(null)
 
     try {
-      const health = await fetchBackendHealth(draft.backendUrl)
+      const cleanUrl = normalizeBackendUrl(draft.backendUrl)
+      setConnectionNote(`Checking ${cleanUrl}/api/health...`)
+      const health = await fetchBackendHealth(cleanUrl)
       setConnectionState('reachable')
       setConnectionNote(
         `${health.service} responded (${health.engine}): ${health.message}`,
@@ -54,7 +68,7 @@ export function SettingsPage({
       setConnectionNote(
         error instanceof Error
           ? error.message
-          : `No backend service is currently reachable at ${cleanUrl}.`,
+          : 'Could not connect to the backend. Check that the API server is running.',
       )
       onBackendReachableChange?.(false)
     }
@@ -64,10 +78,10 @@ export function SettingsPage({
     <>
       <header className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">Workspace Settings</h1>
+          <h1 className="page-title">Settings</h1>
           <p className="page-subtitle">
-            Configure upload limits, comparison defaults, and the GeoChange AI
-            FastAPI backend endpoint.
+            Configure the FastAPI backend URL, local upload limits, and default
+            comparison layout.
           </p>
         </div>
       </header>
@@ -75,18 +89,26 @@ export function SettingsPage({
       {savedBanner ? (
         <StateBanner
           tone="success"
-          title="Settings Saved"
+          title="Settings saved"
           message="Your preferences have been saved locally in this browser."
+        />
+      ) : null}
+
+      {formError ? (
+        <StateBanner
+          tone="error"
+          title="Invalid settings"
+          message={formError}
         />
       ) : null}
 
       <form className="panel" onSubmit={handleSubmit}>
         <div className="panel-header">
           <div>
-            <h2 className="panel-title">Analysis &amp; Viewer Preferences</h2>
+            <h2 className="panel-title">Backend connection</h2>
             <p className="panel-description">
-              These options control local image validation, the backend API URL,
-              and how comparison panels open by default.
+              Base URL used for health checks, image comparison, and SQLite
+              history endpoints.
             </p>
           </div>
         </div>
@@ -94,29 +116,47 @@ export function SettingsPage({
         <div className="form-grid">
           <div className="field-group">
             <label htmlFor="backend-url" className="field-label">
-              Backend API Base URL
+              Backend API URL
             </label>
             <input
               id="backend-url"
               type="url"
-              className="text-input"
+              className="text-input cell-mono"
               value={draft.backendUrl}
               onChange={(event) => {
                 setSavedBanner(false)
+                setFormError(null)
                 setDraft({ ...draft, backendUrl: event.target.value })
               }}
-              placeholder="http://localhost:8000"
+              placeholder="http://127.0.0.1:8000"
               required
             />
             <span className="field-help">
-              Base URL for the FastAPI service (uses /api/health and
-              /api/analyze).
+              Default local FastAPI address: http://127.0.0.1:8000
             </span>
           </div>
+        </div>
 
+        <div
+          className="panel-header"
+          style={{
+            paddingBlockStart: '0.75rem',
+            borderBlockStart: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div>
+            <h2 className="panel-title">Viewer &amp; validation defaults</h2>
+            <p className="panel-description">
+              Controls local file validation and how before/after pairs open by
+              default.
+            </p>
+          </div>
+        </div>
+
+        <div className="form-grid">
           <div className="field-group">
             <label htmlFor="default-comparison" className="field-label">
-              Default Comparison View
+              Default comparison view
             </label>
             <select
               id="default-comparison"
@@ -130,17 +170,17 @@ export function SettingsPage({
                 })
               }}
             >
-              <option value="slider">Interactive Split Slider</option>
-              <option value="side-by-side">Side-by-Side Comparison</option>
+              <option value="slider">Split slider</option>
+              <option value="side-by-side">Side-by-side</option>
             </select>
             <span className="field-help">
-              Initial layout when inspecting a Before/After pair.
+              Initial layout when inspecting a before/after pair.
             </span>
           </div>
 
           <div className="field-group">
             <label htmlFor="max-upload-mb" className="field-label">
-              Maximum Image File Size
+              Maximum image file size
             </label>
             <select
               id="max-upload-mb"
@@ -160,7 +200,7 @@ export function SettingsPage({
               <option value={50}>50 MB</option>
             </select>
             <span className="field-help">
-              Prevents accidental browser memory spikes from oversized files.
+              Client-side limit before sending files to the backend.
             </span>
           </div>
         </div>
@@ -179,18 +219,17 @@ export function SettingsPage({
           />
           <div>
             <span className="field-label" style={{ display: 'block' }}>
-              Warn when Before and After image dimensions differ
+              Warn when before and after image dimensions differ
             </span>
             <span className="field-help">
-              Reminds you when resizing is needed and clarifies that resizing
-              does not geographically align images.
+              Alerts you before running analysis when resizing will be required.
             </span>
           </div>
         </label>
 
         <div className="page-actions" style={{ paddingBlockStart: '0.25rem' }}>
           <button type="submit" className="btn btn-primary">
-            Save Settings
+            Save settings
           </button>
           <button
             type="button"
@@ -203,10 +242,10 @@ export function SettingsPage({
             {connectionState === 'testing' ? (
               <>
                 <SpinnerIcon width={15} height={15} />
-                Testing Connection...
+                Testing connection...
               </>
             ) : (
-              'Test Backend Connection'
+              'Test backend connection'
             )}
           </button>
           <button
@@ -214,7 +253,7 @@ export function SettingsPage({
             className="btn btn-ghost"
             onClick={handleReset}
           >
-            Reset Defaults
+            Reset defaults
           </button>
         </div>
       </form>
@@ -222,7 +261,7 @@ export function SettingsPage({
       {connectionState === 'testing' ? (
         <StateBanner
           tone="loading"
-          title="Checking Backend Availability"
+          title="Checking backend availability"
           message={connectionNote}
         />
       ) : null}
@@ -230,7 +269,7 @@ export function SettingsPage({
       {connectionState === 'unavailable' ? (
         <StateBanner
           tone="error"
-          title="Backend Unavailable"
+          title="Backend unavailable"
           message={connectionNote}
         />
       ) : null}
@@ -238,7 +277,7 @@ export function SettingsPage({
       {connectionState === 'reachable' ? (
         <StateBanner
           tone="success"
-          title="Backend Connected"
+          title="Backend connected"
           message={connectionNote}
         />
       ) : null}

@@ -44,6 +44,8 @@ export interface AnalysisImages {
 }
 
 export interface AnalyzeApiResponse {
+  analysis_id?: string
+  created_at?: string
   status: string
   method: string
   before_filename: string
@@ -55,6 +57,47 @@ export interface AnalyzeApiResponse {
   warnings: string[]
   metrics: AnalysisMetrics
   images: AnalysisImages
+}
+
+export interface HistoryRecordSummary {
+  analysis_id: string
+  created_at: string
+  before_filename: string
+  after_filename: string
+  before_dimensions: ImageDimensions
+  after_dimensions: ImageDimensions
+  processed_dimensions: ImageDimensions
+  resized: boolFlag
+  warnings: string[]
+  metrics: AnalysisMetrics
+  method: string
+  status: string
+  artifacts_available: boolean
+}
+
+type boolFlag = boolean
+
+export interface HistoryImageUrls {
+  before_image: string
+  after_image: string
+  difference_map: string
+  binary_mask: string
+  red_overlay: string
+}
+
+export interface HistoryRecordDetail extends HistoryRecordSummary {
+  image_urls: HistoryImageUrls | null
+}
+
+export interface HistoryListResponse {
+  items: HistoryRecordSummary[]
+  total: number
+  retention_limit: number
+}
+
+export interface DeleteHistoryResponse {
+  status: string
+  analysis_id: string
 }
 
 export interface UploadedImageInfo {

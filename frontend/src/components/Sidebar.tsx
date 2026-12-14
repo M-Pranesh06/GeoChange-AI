@@ -41,17 +41,17 @@ function SidebarContent({
 }) {
   const statusLabel =
     backendStatus === 'connected'
-      ? 'OpenCV Backend Ready'
+      ? 'Backend connected'
       : backendStatus === 'checking'
-        ? 'Checking Backend...'
-        : 'Backend Offline'
+        ? 'Checking backend...'
+        : 'Backend offline'
 
   const statusNote =
     backendStatus === 'connected'
-      ? 'Connected to FastAPI OpenCV pixel-difference analysis service.'
+      ? 'OpenCV pixel-difference service and SQLite storage are reachable.'
       : backendStatus === 'checking'
         ? 'Checking FastAPI health endpoint...'
-        : 'Start the FastAPI backend to run pixel-difference change analysis.'
+        : 'Start the FastAPI server to run image comparisons and view saved history.'
 
   const dotClass =
     backendStatus === 'connected'

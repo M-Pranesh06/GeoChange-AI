@@ -107,7 +107,7 @@ export function ImageUploadCard({
           </span>
         ) : (
           <span className="badge badge-neutral">
-            {slot === 'before' ? 'Earlier Capture' : 'Later Capture'}
+            {slot === 'before' ? 'Baseline' : 'Follow-up'}
           </span>
         )}
       </div>
@@ -191,7 +191,7 @@ export function ImageUploadCard({
           aria-label={`Upload ${title}. Supports PNG, JPG, and JPEG up to ${maxFileSizeMb} MB.`}
         >
           <div className="upload-dropzone-inner">
-            <div className="upload-icon-circle">
+            <div className="upload-icon-plain">
               {isValidating ? (
                 <SpinnerIcon width={20} height={20} />
               ) : (
@@ -200,12 +200,11 @@ export function ImageUploadCard({
             </div>
             <p className="upload-prompt">
               {isValidating
-                ? 'Reading image metadata...'
-                : `Drop ${title} here or click to browse`}
+                ? 'Reading image dimensions...'
+                : `Select or drop ${title.toLowerCase()}`}
             </p>
             <p className="upload-hint">
-              Accepts PNG, JPG, or JPEG (max {maxFileSizeMb} MB). Preview stays
-              local in your browser.
+              PNG, JPG, or JPEG up to {maxFileSizeMb} MB
             </p>
           </div>
         </div>

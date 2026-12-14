@@ -27,7 +27,7 @@ dist-ssr/
 *.tsbuildinfo
 .vite/
 
-# --- Generated Outputs & Temporary Uploads ---
+# --- Generated Outputs, Databases & Temporary Uploads ---
 uploads/
 tmp/
 temp/
@@ -36,6 +36,10 @@ generated/
 backend/uploads/
 backend/outputs/
 backend/tmp/
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
 
 # --- Model Weights & Training Checkpoints ---
 models/

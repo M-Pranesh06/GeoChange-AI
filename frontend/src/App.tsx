@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { DEFAULT_APP_SETTINGS } from './data/demoData'
 import { HistoryPage } from './pages/HistoryPage'
@@ -9,11 +9,17 @@ import { fetchBackendHealth } from './services/api'
 import type {
   AppSettings,
   BackendConnectionStatus,
-  DemoAnalysisRecord,
   NavSection,
 } from './types/analysis'
 
 const SETTINGS_STORAGE_KEY = 'geochange-ai-settings-v1'
+
+const SECTION_LABELS: Record<NavSection, string> = {
+  overview: 'Overview',
+  'new-analysis': 'New Analysis',
+  history: 'Analysis History',
+  settings: 'Settings',
+}
 
 function loadSavedSettings(): AppSettings {
   try {
@@ -47,8 +53,9 @@ export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('overview')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(loadSavedSettings)
-  const [selectedDemoRecord, setSelectedDemoRecord] =
-    useState<DemoAnalysisRecord | null>(null)
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(
+    null,
+  )
   const [backendStatus, setBackendStatus] =
     useState<BackendConnectionStatus>('checking')
 
@@ -56,9 +63,8 @@ export function App() {
     let active = true
 
     const checkHealth = async () => {
-      setBackendStatus('checking')
       try {
-        await fetchBackendHealth(settings.backendUrl, 1500)
+        await fetchBackendHealth(settings.backendUrl, 1800)
         if (active) setBackendStatus('connected')
       } catch {
         if (active) setBackendStatus('offline')
@@ -71,6 +77,22 @@ export function App() {
       active = false
     }
   }, [settings.backendUrl])
+
+  const handleBackendReachableChange = useCallback((reachable: boolean) => {
+    setBackendStatus(reachable ? 'connected' : 'offline')
+  }, [])
+
+  const handleSelectSection = useCallback((section: NavSection) => {
+    if (section !== 'history') {
+      setSelectedHistoryId(null)
+    }
+    setActiveSection(section)
+  }, [])
+
+  const handleOpenHistoryRecord = useCallback((analysisId: string) => {
+    setSelectedHistoryId(analysisId)
+    setActiveSection('history')
+  }, [])
 
   const handleSaveSettings = (next: AppSettings) => {
     setSettings(next)
@@ -85,49 +107,79 @@ export function App() {
     <div className="app-shell">
       <Sidebar
         activeSection={activeSection}
-        onSelectSection={setActiveSection}
+        onSelectSection={handleSelectSection}
         mobileOpen={mobileMenuOpen}
         onOpenMobile={() => setMobileMenuOpen(true)}
         onCloseMobile={() => setMobileMenuOpen(false)}
         backendStatus={backendStatus}
       />
 
-      <main className="main-workspace">
-        {activeSection === 'overview' ? (
-          <OverviewPage
-            onNavigate={setActiveSection}
-            onInspectSampleRecord={(record) => {
-              setSelectedDemoRecord(record)
-            }}
-          />
-        ) : null}
+      <div className="main-column">
+        <header className="workspace-topbar" aria-label="Workspace status bar">
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <span className="breadcrumb-root">GeoChange AI</span>
+            <span aria-hidden="true">/</span>
+            <span className="breadcrumb-current">
+              {SECTION_LABELS[activeSection]}
+            </span>
+          </nav>
 
-        {activeSection === 'new-analysis' ? (
-          <NewAnalysisPage
-            settings={settings}
-            onBackendReachableChange={(reachable) =>
-              setBackendStatus(reachable ? 'connected' : 'offline')
-            }
-          />
-        ) : null}
+          <div className="topbar-meta">
+            <span className="cell-mono">{settings.backendUrl}</span>
+            <span
+              className={`badge ${
+                backendStatus === 'connected'
+                  ? 'badge-success'
+                  : backendStatus === 'checking'
+                    ? 'badge-info'
+                    : 'badge-warning'
+              }`}
+            >
+              {backendStatus === 'connected'
+                ? 'API connected'
+                : backendStatus === 'checking'
+                  ? 'Checking API...'
+                  : 'API offline'}
+            </span>
+          </div>
+        </header>
 
-        {activeSection === 'history' ? (
-          <HistoryPage
-            settings={settings}
-            initialSelectedRecord={selectedDemoRecord}
-          />
-        ) : null}
+        <main className="main-workspace">
+          {activeSection === 'overview' ? (
+            <OverviewPage
+              settings={settings}
+              onNavigate={handleSelectSection}
+              onOpenHistoryRecord={handleOpenHistoryRecord}
+              onBackendReachableChange={handleBackendReachableChange}
+            />
+          ) : null}
 
-        {activeSection === 'settings' ? (
-          <SettingsPage
-            settings={settings}
-            onSaveSettings={handleSaveSettings}
-            onBackendReachableChange={(reachable) =>
-              setBackendStatus(reachable ? 'connected' : 'offline')
-            }
-          />
-        ) : null}
-      </main>
+          {activeSection === 'new-analysis' ? (
+            <NewAnalysisPage
+              settings={settings}
+              onBackendReachableChange={handleBackendReachableChange}
+            />
+          ) : null}
+
+          {activeSection === 'history' ? (
+            <HistoryPage
+              key={selectedHistoryId ?? 'history-list'}
+              settings={settings}
+              initialSelectedId={selectedHistoryId}
+              onNavigate={handleSelectSection}
+              onBackendReachableChange={handleBackendReachableChange}
+            />
+          ) : null}
+
+          {activeSection === 'settings' ? (
+            <SettingsPage
+              settings={settings}
+              onSaveSettings={handleSaveSettings}
+              onBackendReachableChange={handleBackendReachableChange}
+            />
+          ) : null}
+        </main>
+      </div>
     </div>
   )
 }
