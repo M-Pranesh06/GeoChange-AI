@@ -1,0 +1,72 @@
+# ==============================================================================
+# GeoChange AI — Root .gitignore
+# ==============================================================================
+
+# --- Dependencies & Virtual Environments ---
+node_modules/
+.venv/
+venv/
+env/
+ENV/
+.virtualenv/
+
+# --- Python Bytecode, Caches & Packaging ---
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.Python
+
+# --- Frontend Build & Tooling Caches ---
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+.vite/
+
+# --- Generated Outputs & Temporary Uploads ---
+uploads/
+tmp/
+temp/
+outputs/
+generated/
+backend/uploads/
+backend/outputs/
+backend/tmp/
+
+# --- Model Weights & Training Checkpoints ---
+models/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+*.h5
+*.hdf5
+*.ckpt
+*.safetensors
+*.weights
+*.pb
+*.tflite
+
+# --- Local Environment & Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Logs & OS / Editor Files ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
